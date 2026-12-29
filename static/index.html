@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>サーバー日次レポート / RustFS / NATS</title>
+  <title>サーバー日次レポート / RustFS / NATS / Keycloak</title>
   <style>
     :root { color-scheme: light dark; font-family: system-ui, sans-serif; }
     body { max-width: 860px; margin: 0 auto; padding: 2rem 1rem; background: #10141c; color: #e8edf5; }
@@ -37,6 +37,105 @@
   <nav class="tools" aria-label="管理ツール">
     <a href="/jobs/">JOB 管理画面を開く</a>
   </nav>
+  <section class="tools" aria-labelledby="kc-title">
+    <h2 id="kc-title">Keycloak 認証テスト</h2>
+    <p class="lead">hello レルムでログインし、UserInfo からユーザー名と ID を取得します。</p>
+    <p id="kc-status" role="status">未ログイン</p>
+    <button id="kc-login">Keycloak でログイン</button>
+    <button id="kc-check" hidden>ユーザー情報を再取得</button>
+    <button id="kc-logout" hidden>ログアウト</button>
+    <a href="https://private.mizu-mizu.info/keycloak/admin/master/console/">管理コンソール</a>
+  </section>
+  <script>
+    (async () => {
+      const redirect = 'https://private.mizu-mizu.info/codex-hello-server/';
+      const issuer = 'https://private.mizu-mizu.info/keycloak/realms/hello';
+      const oidc = issuer + '/protocol/openid-connect/';
+      const client = 'hello-private-server';
+      const status = document.querySelector('#kc-status');
+      const login = document.querySelector('#kc-login');
+      const check = document.querySelector('#kc-check');
+      const logout = document.querySelector('#kc-logout');
+      if (location.origin + location.pathname !== redirect) {
+        status.textContent = '認証テストにはクライアント証明書が必要です。';
+        login.textContent = '認証テスト用 HTTPS ページへ';
+        login.onclick = () => location.assign(redirect);
+        return;
+      }
+
+      const encode = bytes => btoa(String.fromCharCode(...new Uint8Array(bytes)))
+        .replaceAll('+', '-').replaceAll('/', '_').replace(/=+$/, '');
+      const random = () => encode(crypto.getRandomValues(new Uint8Array(32)));
+      const key = 'hello.pkce';
+      let accessToken;
+      login.onclick = async () => {
+        try {
+          const verifier = random(), state = random();
+          const digest = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(verifier));
+          sessionStorage.setItem(key, JSON.stringify({verifier, state, time: Date.now()}));
+          location.assign(oidc + 'auth?' + new URLSearchParams({
+            client_id: client, redirect_uri: redirect, scope: 'openid profile',
+            response_type: 'code', response_mode: 'fragment', state,
+            code_challenge_method: 'S256', code_challenge: encode(digest)
+          }));
+        } catch {
+          status.textContent = 'ログインを開始できません。ブラウザーのストレージ設定を確認してください。';
+        }
+      };
+      logout.onclick = () => {
+        accessToken = undefined;
+        location.assign(oidc + 'logout?' + new URLSearchParams({
+          client_id: client, post_logout_redirect_uri: redirect
+        }));
+      };
+      check.onclick = async () => {
+        check.disabled = true;
+        try {
+          const response = await fetch(oidc + 'userinfo', {
+            headers: {Authorization: 'Bearer ' + accessToken}, cache: 'no-store', redirect: 'error'
+          });
+          if (!response.ok) throw Error();
+          const user = await response.json();
+          if (!user.sub) throw Error();
+          status.textContent = '認証成功　' + user.preferred_username + '　ID ' + user.sub;
+          status.className = 'ok';
+          login.hidden = true;
+          check.hidden = false;
+        } catch {
+          status.textContent = 'ユーザー情報を取得できません。再ログインしてください。';
+          status.className = 'ng';
+          login.hidden = false;
+          check.hidden = true;
+        } finally { check.disabled = false; }
+      };
+
+      const params = new URLSearchParams(location.hash.slice(1));
+      if (!params.has('code') && !params.has('error')) return;
+      history.replaceState(null, '', redirect);
+      try {
+        const pending = JSON.parse(sessionStorage.getItem(key));
+        sessionStorage.removeItem(key);
+        if (!pending || pending.state !== params.get('state') || Date.now() - pending.time > 600000 ||
+            params.get('iss') !== issuer || !params.get('code') || params.has('error')) throw Error();
+        status.textContent = '認証を確認中…';
+        const response = await fetch(oidc + 'token', {
+          method: 'POST', redirect: 'error', cache: 'no-store',
+          body: new URLSearchParams({
+            grant_type: 'authorization_code', client_id: client, redirect_uri: redirect,
+            code: params.get('code'), code_verifier: pending.verifier
+          })
+        });
+        if (!response.ok) throw Error();
+        accessToken = (await response.json()).access_token;
+        if (!accessToken) throw Error();
+        logout.hidden = false;
+        await check.onclick();
+      } catch {
+        status.textContent = '認証を完了できませんでした。もう一度ログインしてください。';
+        status.className = 'ng';
+      }
+    })();
+  </script>
   <section class="reports" aria-labelledby="reports-heading">
     <h2 id="reports-heading">1日のリソース使用状況</h2>
     <div class="filters">

@@ -52,3 +52,17 @@ kubectl rollout status deployment/codex-hello-server -n default
 - `GET <base-path>/api/reports`: 直近7つの完了日のレポート。固定範囲の読み取り専用 API（最大350件）です。
 - `POST <base-path>/api/rustfs`: `{"filename":"hello.txt","content":"hello"}`
 - `POST <base-path>/api/nats`: `{"message":"hello"}`
+
+## Keycloak 認証テスト
+
+クライアント証明書を使い [試験ページ](https://private.mizu-mizu.info/codex-hello-server/) を開きます。
+「Keycloak でログイン」から hello レルムのユーザーで認証し、ユーザー名と ID が表示されることを確認します。
+「ユーザー情報を再取得」は同じアクセストークンで UserInfo を呼び出します。
+「ログアウト」は Keycloak の確認画面で確定し、試験ページに戻ります。
+
+[レルム設定](https://github.com/uiui611/k8s-services/blob/master/services/keycloak-hello.json) の
+公開クライアント hello-private-server を使います。Authorization Code + PKCE (S256) で、
+state と検証用の乱数だけを時刻とともに sessionStorage に一時保存します。
+アクセストークンはメモリ上だけに保持します。再読み込み後は再度ログインしてください。
+SSO セッションが有効ならパスワード入力が省略されます。
+この試験は既存 API にアクセス制限を追加しません。

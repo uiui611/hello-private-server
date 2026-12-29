@@ -7,7 +7,7 @@ Ubuntu ホスト上の systemd oneshot サービスです。常駐する監視�
 - ホスト・ゲスト: Python 3、sysstat、10分間隔の `sysstat-collect.timer` が稼働していること。`sadf` の UTC JSON 出力を利用します。
 - ホストの `mizu` ユーザーから各ゲストへ、既存 SSH 鍵と登録済み host key で接続できること。
 - cp1 の既存 `kubectl` から `default/yb-tserver-0` の `yb-tserver` コンテナ内で `ysqlsh` を実行できること。
-- 現環境の内部 YSQL はパスワード認証・TLS を強制していません。writer は既存の SSH / Kubernetes 管理接続を使います。YSQL の認証設定を変更した場合は、writer の認証も対応させてください。DB ポートをホストや LAN へ追加公開しません。
+- TCP では SCRAM-SHA-256 を使用します。事前に resource_report_writer ロールを用意し、TServer の PGPASSFILE（Secret ysql-maintenance）に 127.0.0.1:5433 の writer と管理者 yugabyte の認証情報を設定します。SSH でパスワードは転送しません。TLS は別設定です。
 
 Ubuntu にこのディレクトリを転送してから、対象を確認して実行します。
 
@@ -18,7 +18,7 @@ systemctl list-timers 'resource-reports-*'
 journalctl -u resource-reports-collect.service -u resource-reports-daily.service
 ```
 
-`bootstrap.py` は専用 DB `resource_reports`、書き込み用・読み取り用の専用ロール、テーブル、Kubernetes Secret `resource-reports-reader` を作成します。パスワードは実行時に生成して直接 Secret に渡し、ソースやログへ出力しません。再実行では既存 reader Secret を使用します。既存アプリの Deployment はこのスクリプトでは変更しません。
+`bootstrap.py` は専用 DB `resource_reports`、読み取り用の専用ロール、テーブル、Kubernetes Secret `resource-reports-reader` を作成します。パスワードは実行時に生成して直接 Secret に渡し、ソースやログへ出力しません。再実行では既存 reader Secret を使用します。既存アプリの Deployment はこのスクリプトでは変更しません。
 
 ## 保存と集計
 

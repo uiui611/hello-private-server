@@ -33,7 +33,7 @@ docker build -t hello-private-server:local .
 | NATS (`nats:4222`) | `nats-auth` | `username`, `password` |
 | YugabyteDB (`yb-tservers:5433`) | `resource-reports-reader` | `password` |
 
-日次レポートには専用 DB `resource_reports` と SELECT のみを許可した `resource_report_reader` を使用します。[監視サービスの導入手順](monitoring/README.md)を先に実施してください。Web は `REPORTS_DB_HOST`、`REPORTS_DB_PORT`（既定5433）、`REPORTS_DB_PASSWORD` から接続します。`REPORTS_DB_HOST` が未設定の場合、既存機能は動作し、レポート欄には未設定の案内を表示します。DB 障害時もレポート API だけが503となり、プロセスのヘルスチェックには影響しません。
+日次レポートには専用 DB `resource_reports` と SELECT のみを許可した `resource_report_reader` を使用します。[監視サービスの導入手順](monitoring/README.md)を先に実施してください。Web は `REPORTS_DB_HOST`、`REPORTS_DB_PORT`（既定5433）、`REPORTS_DB_PASSWORD` から接続します。`REPORTS_DB_HOST` が未設定の場合、既存機能は動作し、レポート欄には未設定の案内を表示します。ホストを設定する場合は空でない REPORTS_DB_PASSWORD が必須です。DB 障害時もレポート API だけが503となり、プロセスのヘルスチェックには影響しません。
 
 ```sh
 kubectl apply --dry-run=server -n default -f codex-hello-server.yaml

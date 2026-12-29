@@ -26,9 +26,11 @@ pub(crate) fn configuration() -> Result<Option<Config>, String> {
         .dbname("resource_reports")
         .user("resource_report_reader")
         .connect_timeout(Duration::from_secs(3));
-    if let Ok(password) = env::var("REPORTS_DB_PASSWORD") {
-        config.password(password);
-    }
+    let password = env::var("REPORTS_DB_PASSWORD")
+        .ok()
+        .filter(|value| !value.is_empty())
+        .ok_or("REPORTS_DB_PASSWORD is required when REPORTS_DB_HOST is set")?;
+    config.password(password);
     // This deployment uses the existing private-cluster YSQL endpoint without TLS.
     Ok(Some(config))
 }

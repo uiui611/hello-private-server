@@ -30,7 +30,7 @@ def sql_literal(value):
 def ysql(config, sql):
     target = config['database']
     command = ['kubectl', 'exec', '-i', '-n', target['namespace'], target['pod'],
-               '-c', 'yb-tserver', '--', '/home/yugabyte/bin/ysqlsh', '-X',
+               '-c', 'yb-tserver', '--', '/home/yugabyte/bin/ysqlsh', '-X', '-w',
                '-v', 'ON_ERROR_STOP=1', '-h', '127.0.0.1', '-U', target['user'],
                '-d', target['name'], '-At']
     return run(['ssh', '-o', 'BatchMode=yes', '-o', 'ConnectTimeout=10',

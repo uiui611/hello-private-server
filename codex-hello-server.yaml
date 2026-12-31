@@ -5,7 +5,7 @@
 #
 # 構成:
 #   - Deployment `codex-hello-server`: Rust バックエンドと静的 HTML、3 replicas
-#   - NodePort Service `codex-hello-server`: HTTP 8000、NodePort 30800
+#   - ClusterIP Service `codex-hello-server`: HTTP 8000、mizu-edge/hello
 #
 # 前提条件:
 #   - 対象 Namespace は `default` です。
@@ -20,13 +20,13 @@
 #
 # 適用後の確認:
 #   kubectl rollout status deployment/codex-hello-server -n default
-#   curl http://<node-address>:30800/codex-hello-server/healthz
+#   curl https://ubuntu.home.arpa/codex-hello-server/healthz
 #
 # 注意事項:
 #   - main タグは可変です。main の更新後、webhook が Pod を再作成して新しいイメージを取得します。
 #   - 初回の RustFS テスト時に bucket `test` を作成します。その他の bucket へは書き込みません。
 #   - NATS のサーバー設定や JetStream Stream は変更・作成しません。
-#   - NodePort 30800 はプライベート LAN から到達可能になるため公開範囲に注意してください。
+#   - Envoy Gateway の HTTPRoute hello を経由。アプリ個別の NodePort は作成しません。
 apiVersion: apps/v1
 kind: Deployment
 metadata:
@@ -154,7 +154,7 @@ metadata:
   labels:
     app: codex-hello-server
 spec:
-  type: NodePort
+  type: ClusterIP
   selector:
     app: codex-hello-server
   ports:
@@ -162,4 +162,3 @@ spec:
       port: 8000
       targetPort: http
       protocol: TCP
-      nodePort: 30800

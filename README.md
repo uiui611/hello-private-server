@@ -25,7 +25,7 @@ docker build -t hello-private-server:local .
 
 ## Kubernetes
 
-`codex-hello-server.yaml` は `default` Namespace に、3 replicas の Deployment と NodePort 30800 の Service を定義します。次の依存サービスと Secret を先に用意してください。認証値はリポジトリに保存しません。
+`codex-hello-server.yaml` は `default` Namespace に、3 replicas の Deployment と ClusterIP 8000 の Service を定義します。次の依存サービスと Secret を先に用意してください。認証値はリポジトリに保存しません。
 
 | 依存サービス | Secret | 必須キー |
 | --- | --- | --- |
@@ -41,7 +41,7 @@ kubectl apply -n default -f codex-hello-server.yaml
 kubectl rollout status deployment/codex-hello-server -n default
 ```
 
-既存 Nginx 経由の URL は `https://ubuntu.home.arpa/codex-hello-server/` です。アプリ自体には認証がないため、NodePort はプライベート LAN で利用し、インターネットから直接到達できるようにしないでください。
+既存 Nginx 経由の URL は `https://ubuntu.home.arpa/codex-hello-server/` です。アプリ自体には認証がないため、Ubuntu と Envoy Gateway の mTLS 経路（HTTPRoute `mizu-edge/hello`）を使い、Service を直接公開しないでください。
 
 マニフェストは `APP_BASE_PATH=/codex-hello-server` を設定しています。Nginx からもこのプレフィックスを保持して転送してください。別の公開パスを使う場合は環境変数とプロキシ設定を合わせて変更します。空文字または `/` ならルートで公開されます。
 
